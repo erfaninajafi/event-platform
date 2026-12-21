@@ -1,0 +1,9 @@
+fastapi==0.141.1
+uvicorn
+sqlalchemy>=2,<3
+pymysql[rsa]
+httpx
+qrcode[pil]
+openpyxl
+python-multipart
+itsdangerous

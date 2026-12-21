@@ -1,0 +1,60 @@
+services:
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: events
+      MYSQL_USER: events
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?run start.sh}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?run start.sh}
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_PASSWORD mysql -h127.0.0.1 -uevents events -e 'SELECT 1'"]
+      interval: 5s
+      timeout: 4s
+      retries: 45
+  api:
+    build: ./backend
+    restart: unless-stopped
+    environment: &config
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?run start.sh}
+      PUBLIC_URL: ${PUBLIC_URL:?run start.sh}
+      SESSION_SECRET: ${SESSION_SECRET:?run start.sh}
+      EXACD_HOST: ${EXACD_HOST:-}
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/api/event/quality-school')"]
+      interval: 5s
+      timeout: 4s
+      retries: 24
+  worker:
+    build: ./backend
+    restart: unless-stopped
+    command: python worker.py
+    environment:
+      <<: *config
+      EXACD_TOKEN: ${EXACD_TOKEN:-}
+    depends_on:
+      api:
+        condition: service_healthy
+  web:
+    build: ./frontend
+    restart: unless-stopped
+  gateway:
+    image: nginx:alpine
+    restart: unless-stopped
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:8088:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      web:
+        condition: service_started
+      api:
+        condition: service_healthy
+volumes:
+  mysql_data:

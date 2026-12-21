@@ -1,0 +1,346 @@
+@font-face {
+    font-family: q;
+    src: url(/NotoSansArabic-Regular.ttf)
+}
+
+@font-face {
+    font-family: q;
+    src: url(/NotoSansArabic-Bold.ttf);
+    font-weight: bold
+}
+
+* {
+    box-sizing: border-box
+}
+
+body {
+    margin: 0;
+    font: 16px/1.85 q, sans-serif;
+    background: #02191d;
+    color: white
+}
+
+button,
+input,
+textarea,
+select {
+    font: inherit;
+    color: inherit;
+    border: 1px solid #879c9c66;
+    background: #73989712;
+    border-radius: 12px;
+    padding: 10px 14px
+}
+
+button,
+a {
+    cursor: pointer
+}
+
+button:disabled {
+    opacity: .55;
+    cursor: default
+}
+
+button:hover {
+    border-color: #d6a957
+}
+
+input:not([type=checkbox]),
+textarea,
+select {
+    width: 100%;
+    display: block;
+    margin: 4px 0 16px
+}
+
+input[type=checkbox] {
+    accent-color: #c49b4c
+}
+
+option {
+    color: #143c3c;
+    background: white
+}
+
+.public {
+    min-height: 100svh
+}
+
+.hero {
+    max-width: 510px;
+    margin: auto;
+    display: flex;
+    flex-direction: column;
+    text-align: center;
+    padding: 24px 16px 32px;
+    height: 100svh;
+    min-height: 630px;
+    max-height: 980px;
+    justify-content: center
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px
+}
+
+.brand i {
+    font: bold italic 30px Georgia;
+    color: #ffda8d
+}
+
+.partner {
+    font-size: 14px;
+    color: #ffe0a2;
+    padding: 6px
+}
+
+.art {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    max-height: 455px
+}
+
+.art img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    animation: float 6s ease infinite
+}
+
+@keyframes float {
+    50% {
+        transform: translateY(-6px)
+    }
+}
+
+@media(prefers-reduced-motion:reduce) {
+    .art img {
+        animation: none
+    }
+}
+
+h1,
+h2,
+p {
+    margin: 6px 0
+}
+
+.copy h1 {
+    font-size: clamp(30px, 8vw, 42px);
+    line-height: 1.55
+}
+
+.public h2 {
+    color: #f6cb7e;
+    font-size: 21px
+}
+
+.copy p {
+    max-width: 285px;
+    margin: 6px auto 24px;
+    color: #deebe9
+}
+
+.gold {
+    background: linear-gradient(110deg, #ffe4a0, #dca049);
+    color: #302309;
+    border: 0;
+    width: 94%;
+    max-width: 370px;
+    font-size: 18px;
+    font-weight: bold;
+    padding: 13px;
+    border-radius: 16px
+}
+
+.flow {
+    max-width: 510px;
+    margin: auto;
+    padding: 32px 22px 60px;
+    overflow-wrap: anywhere
+}
+
+.flow h1 {
+    font-size: 26px;
+    margin: 22px 0
+}
+
+.back {
+    float: left;
+    padding: 2px 12px;
+    color: #ffda8d
+}
+
+progress {
+    width: 100%;
+    accent-color: #e4b858;
+    height: 6px
+}
+
+.choice {
+    width: 100%;
+    text-align: right;
+    padding: 20px;
+    margin: 9px 0
+}
+
+.flow .gold {
+    display: block;
+    margin: 26px auto
+}
+
+.flow [role=alert] {
+    color: #ffb6a8
+}
+
+@media(min-width:900px) {
+    .hero {
+        max-width: 1180px;
+        display: grid;
+        grid-template-columns: 1fr 1.15fr;
+        grid-template-rows: 1fr auto auto 1fr;
+        padding: 40px;
+        min-height: 580px
+    }
+
+    .brand {
+        align-self: end
+    }
+
+    .partner {
+        align-self: start
+    }
+
+    .art {
+        grid-area: 1/2/5/3;
+        height: 100%;
+        max-height: 630px
+    }
+
+    .copy {
+        padding: 38px 0
+    }
+
+    .copy h1 {
+        font-size: clamp(38px, 4.5vw, 60px)
+    }
+
+    .hero>div:last-child {
+        align-self: start
+    }
+}
+
+.admin {
+    background: #f1f5f5;
+    color: #103637;
+    min-height: 100svh;
+    padding: 3vw
+}
+
+.panel {
+    background: white;
+    border: 1px solid #dfe7e7;
+    padding: 20px;
+    border-radius: 18px;
+    margin: 14px auto;
+    overflow: auto;
+    max-width: 1480px
+}
+
+.admin h1 {
+    font-size: 24px
+}
+
+.admin h2 {
+    font-size: 19px
+}
+
+.admin button,
+.admin a {
+    background: #065a59;
+    color: white;
+    padding: 7px 13px;
+    border-radius: 10px;
+    text-decoration: none;
+    display: inline-block
+}
+
+.admin button.alt {
+    color: #075453;
+    background: white
+}
+
+.row {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex-wrap: wrap
+}
+
+.row>label {
+    flex: 1;
+    min-width: 145px
+}
+
+.admin table {
+    white-space: nowrap;
+    width: 100%;
+    text-align: right;
+    border-collapse: collapse
+}
+
+.admin td,
+.admin th {
+    border-bottom: 1px solid #e0eeee;
+    padding: 10px
+}
+
+.admin th {
+    background: #e8f4f3;
+    cursor: pointer
+}
+
+.admin tr:hover {
+    background: #f2f8f6
+}
+
+.admin aside {
+    position: fixed;
+    inset: 0 0 0 auto;
+    width: min(460px, 100%);
+    background: white;
+    box-shadow: 0 0 0 100vw #00242580;
+    overflow: auto;
+    padding: 24px;
+    overflow-wrap: anywhere
+}
+
+.admin [role=alert] {
+    color: #9e341b
+}
+
+.admin .metric {
+    flex: 1;
+    background: #073f40;
+    color: white;
+    padding: 16px;
+    border-radius: 12px;
+    min-width: 130px
+}
+
+.metric b {
+    display: block;
+    color: #ffdb91;
+    font-size: 25px
+}
+
+.admin small {
+    font-size: 14px
+}
