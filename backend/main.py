@@ -77,10 +77,10 @@ def edit(e:Event):
     with engine.begin() as c:save(c,e)
     return True
 @app.get('/api/admin/qr/{slug}',dependencies=auth)
-def qr(slug:str):
+def qr(slug:str,live:bool=False):
     event(slug)
     out=io.BytesIO()
-    qrcode.make(origin+'/e/'+slug).save(out,format='PNG')
+    qrcode.make(origin+('/live/' if live else '/e/')+slug).save(out,format='PNG')
     return Response(out.getvalue(),media_type='image/png')
 class Registration(BaseModel):
     id:str=Field(pattern='^[a-f0-9]{32}$')
@@ -140,3 +140,162 @@ def export(d:dict):
     for row in rows:book.active.append(row)
     buf=io.BytesIO();book.save(buf)
     return Response(buf.getvalue(),media_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+
+# Custom questionnaires and live sessions are independent of registration exports.
+from sqlalchemy.exc import IntegrityError
+from typing import Literal
+studio=Table('studio',meta,C('slug',ForeignKey('events.slug'),primary_key=True),C('draft',JSON),C('current',String(24)),C('live',String(24)))
+live_drafts=Table('live_drafts',meta,C('slug',ForeignKey('events.slug'),primary_key=True),C('draft',JSON))
+runs=Table('runs',meta,C('id',String(24),primary_key=True),C('slug',String(80),index=True),C('mode',String(8)),C('started',String(32)),C('config',JSON))
+answers=Table('answers',meta,C('run',ForeignKey('runs.id'),primary_key=True),C('device',String(32),primary_key=True),C('at',String(32)),C('role',String(100)),C('values_json',JSON))
+class Question(BaseModel):
+    id:str=Field(pattern='^[a-z0-9-]{1,48}$')
+    title:str=Field(min_length=1,max_length=500)
+    type:Literal['text','long','radio','check','select','score','yes']
+    options:list[str]=Field(default=[],max_length=40)
+    style:Literal['card','plain','line']='card'
+    required:bool=True
+    role:str=''
+    hint:str=Field(default='',max_length=400)
+class Design(BaseModel):
+    intro:bool=True
+    roleStyle:Literal['list','grid']='list'
+    nextLabel:str=Field(default='ادامه',min_length=1,max_length=90)
+    backLabel:str=Field(default='بازگشت',min_length=1,max_length=90)
+    start:str=Field(min_length=1,max_length=90)
+    roleTitle:str=Field(min_length=1,max_length=150)
+    roles:list[str]=Field(max_length=20)
+    end:str=Field(min_length=1,max_length=300)
+    questions:list[Question]=Field(min_length=1,max_length=80)
+    submit:str=Field(min_length=1,max_length=90)
+    def validate_path(self):
+        def valid(items):
+            return len(set(items))==len(items) and all(x.strip() and len(x)<=100 for x in items)
+        if not valid(self.roles) or len({q.id for q in self.questions})!=len(self.questions):raise HTTPException(422,'نقش یا شناسه تکراری است')
+        for q in self.questions:
+            if not q.title.strip() or (q.role and q.role not in self.roles):raise HTTPException(422,'عنوان یا نقش سؤال را بررسی کنید')
+            if q.type in ['radio','check','select'] and (len(q.options)<2 or not valid(q.options)):raise HTTPException(422,'هر سؤال انتخابی به حداقل دو گزینه متفاوت نیاز دارد')
+def now():
+    return dt.datetime.now(dt.timezone.utc).isoformat(timespec='milliseconds')
+@app.get('/api/admin/studio/{slug}',dependencies=auth)
+def read_design(slug:str,mode:Literal['form','live']='form'):
+    event(slug)
+    with engine.connect() as c:
+        row=c.execute(select(studio).where(studio.c.slug==slug)).first()
+        history=c.execute(select(runs).where(runs.c.slug==slug,runs.c.mode==mode).order_by(runs.c.started.desc())).all()
+        data=dict(row._mapping) if row else {}
+        if mode=='live':
+            # Keep former run snapshots; never import registration questions.
+            data['draft']=c.scalar(select(live_drafts.c.draft).where(live_drafts.c.slug==slug))
+            if data['draft'] is None and history:
+                latest=history[0].config
+                data['draft']={**latest,'roles':[],'intro':False,'questions':[dict(q,role='') for q in latest['questions']]}
+        return dict(**data,history=[dict(id=r.id,mode=r.mode,started=r.started,title=r.config['questions'][0]['title']) for r in history])
+@app.post('/api/admin/studio/{slug}/{action}',dependencies=auth)
+def publish(slug:str,action:Literal['save','publish','reset','open','close'],design:dict|None=None,qid:str='',mode:Literal['form','live']|None=None):
+    mode=mode or ('live' if action in ('open','close') else 'form')
+    if (action in ('open','close') and mode!='live') or (action in ('publish','reset') and mode!='form'):
+        raise HTTPException(422,'عملیات برای این بخش مجاز نیست')
+    with engine.begin() as c:
+        if not c.scalar(select(events.c.slug).where(events.c.slug==slug).with_for_update()):raise HTTPException(404)
+        key=studio.c.slug==slug
+        if not c.scalar(select(studio.c.slug).where(key)):c.execute(insert(studio).values(slug=slug))
+        if action in ('reset','close'):
+            c.execute(update(studio).where(key).values(**{'current' if action=='reset' else 'live':None}))
+            return True
+        if not design:raise HTTPException(422)
+        if mode=='live':
+            if not isinstance(design.get('questions'),list) or not all(isinstance(q,dict) for q in design['questions']):raise HTTPException(422,'سؤال نامعتبر است')
+            design={**design,'intro':False,'roles':[],'questions':[dict(q,role='') for q in design['questions']]}
+        try:design=Design.model_validate(design)
+        except ValueError:raise HTTPException(422,"فیلدهای خالی یا نامعتبر را بررسی کنید")
+        design.validate_path()
+        config=design.model_dump()
+        if mode=='live':
+            if c.scalar(select(live_drafts.c.slug).where(live_drafts.c.slug==slug)):
+                c.execute(update(live_drafts).where(live_drafts.c.slug==slug).values(draft=config))
+            else:
+                c.execute(insert(live_drafts).values(slug=slug,draft=config))
+        else:
+            c.execute(update(studio).where(key).values(draft=config))
+        if action=='save':return True
+        live=action=='open'
+        if live:
+            qs=[q for q in config['questions'] if q['id']==qid]
+            if not qs:raise HTTPException(422,'سؤال پیدا نشد')
+            config=dict(config,questions=[dict(qs[0],role='',required=True)],roles=[],intro=False,end='پاسخ شما ثبت شد. منتظر سؤال بعدی بمانید.')
+        elif any(not any(not q.role or q.role==r for q in design.questions) for r in design.roles or ['']):
+            raise HTTPException(422,'برای هر مسیر حداقل یک سؤال قرار دهید')
+        uid=secrets.token_hex(12)
+        c.execute(insert(runs).values(id=uid,slug=slug,mode='live' if live else 'form',started=now(),config=config))
+        c.execute(update(studio).where(key).values(**{'live' if live else 'current':uid}))
+        return uid
+@app.get('/api/path/{slug}/{mode}')
+def path(slug:str,mode:Literal['live','form']):
+    info=event(slug)
+    with engine.connect() as c:
+        uid=c.scalar(select(studio.c.live if mode=='live' else studio.c.current).where(studio.c.slug==slug))
+        if not uid or (mode=='form' and not info['active']):return None
+        config=c.scalar(select(runs.c.config).where(runs.c.id==uid))
+        if mode=='live':
+            config=anonymous_config(config)
+        return dict(id=uid,config=config)
+def anonymous_config(config):
+    # Older saved live rounds may contain role-based settings; keep history in
+    # storage but never require identity or role from live participants.
+    return dict(config,roles=[],intro=False,questions=[dict(q,role='') for q in config['questions']])
+class Submission(BaseModel):
+    device:str=Field(pattern='^[a-f0-9]{32}$')
+    role:str=Field(default='',max_length=100)
+    answers:dict[str,str|list[str]]
+@app.post('/api/respond/{uid}')
+def respond(uid:str,d:Submission):
+    with engine.begin() as c:
+        r=c.execute(select(runs).where(runs.c.id==uid)).first()
+        if not r:raise HTTPException(404)
+        info=c.scalar(select(events.c.info).where(events.c.slug==r.slug).with_for_update(read=True))
+        if r.mode=='form' and not info['active']:raise HTTPException(409,'پذیرش بسته است')
+        active=c.scalar(select(studio.c.live if r.mode=='live' else studio.c.current).where(studio.c.slug==r.slug).with_for_update(read=True))
+        if active!=uid:raise HTTPException(409,'این نوبت بسته شده است. صفحه را تازه کنید.')
+        config=anonymous_config(r.config) if r.mode=='live' else r.config
+        if d.role not in (config['roles'] or ['']):raise HTTPException(422,'نقش معتبر نیست')
+        clean={}
+        for q in config['questions']:
+            if q['role'] and q['role']!=d.role:continue
+            val=d.answers.get(q['id'])
+            if isinstance(val,str):val=val.strip()
+            if not val and not q['required']:continue
+            t=q['type']
+            opts={'yes':['بله','خیر'],'score':list('۱۲۳۴۵')}.get(t,q['options'])
+            valid=isinstance(val,str) and bool(val) and (len(val)<=(2000 if t=='long' else 250) if t in ['text','long'] else val in opts)
+            if t=='check':valid=isinstance(val,list) and bool(val) and len(set(val))==len(val) and set(val)<=set(opts)
+            if not valid:raise HTTPException(422,'پاسخ را بررسی کنید — '+q['title'])
+            clean[q['id']]=val
+        try:c.execute(insert(answers).values(run=uid,device=d.device,role=d.role,at=now(),values_json=clean))
+        except IntegrityError:raise HTTPException(409,'پاسخ این مرورگر قبلاً ثبت شده است.')
+    return True
+@app.get('/api/admin/results/{uid}',dependencies=auth)
+def results(uid:str):
+    with engine.connect() as c:
+        run=c.execute(select(runs).where(runs.c.id==uid)).first()
+        if not run:raise HTTPException(404)
+        config=anonymous_config(run.config) if run.mode=='live' else run.config
+        return dict(config=config,rows=[dict(at=r.at,role='' if run.mode=='live' else r.role,answers=r.values_json) for r in c.execute(select(answers).where(answers.c.run==uid).order_by(answers.c.at.desc()))])
+
+
+# V4.6: additive run-of-show control table and private routes.
+from event_control import install as install_event_control
+install_event_control(app, engine, meta, events, auth)
+
+
+# V4.9: moderated question queue (registered before the presentation integration).
+from panel_questions import install as install_panel_questions
+install_panel_questions(app, engine, meta, events, auth)
+
+# V5.0: independent workshop state, snapshot runs and responses.
+from workshops import install as install_workshops
+install_workshops(app, engine, meta, events, auth)
+
+# V4.7: private display selection and public projector projection.
+from presentation import install as install_presentation
+install_presentation(app, engine, meta, events, studio, runs, answers, auth, origin, anonymous_config)
