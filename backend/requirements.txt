@@ -7,3 +7,4 @@ qrcode[pil]
 openpyxl
 python-multipart
 itsdangerous
+pypdfium2==5.13.0

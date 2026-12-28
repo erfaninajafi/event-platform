@@ -14,8 +14,11 @@ with tempfile.TemporaryDirectory() as tmp:
         initial=c.get(audience)
         assert initial.status_code==200 and initial.headers["Cache-Control"]=="no-store"
         assert initial.json()["registration_open"] is True and initial.json()["run"] is None
-        assert set(initial.json())=={"event","registration_open","run","qa_open","workshop"}
+        assert set(initial.json())=={"event","registration_open","run","qa_open","workshop","evaluation","resources_available","attendance_open"}
         assert initial.json()["workshop"] is None
+        assert initial.json()["evaluation"] is None
+        assert initial.json()["resources_available"] is False
+        assert initial.json()["attendance_open"] is False
         assert initial.json()["qa_open"] is False
         assert "endpoint" not in initial.json()["event"]
         assert c.get("/api/audience/unknown").status_code==404

@@ -296,6 +296,18 @@ install_panel_questions(app, engine, meta, events, auth)
 from workshops import install as install_workshops
 install_workshops(app, engine, meta, events, auth)
 
+# V5.1: independent event evaluation.
+from evaluation import install as install_evaluation
+install_evaluation(app, engine, meta, events, auth)
+
+# V5.2: resource library and explicit publication.
+from resources import install as install_resources
+install_resources(app, engine, meta, events, auth)
+
+# V5.3: reception roster and independently gated self-reporting.
+from attendance import install as install_attendance
+install_attendance(app, engine, meta, events, auth)
+
 # V4.7: private display selection and public projector projection.
 from presentation import install as install_presentation
 install_presentation(app, engine, meta, events, studio, runs, answers, auth, origin, anonymous_config)

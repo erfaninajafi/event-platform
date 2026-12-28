@@ -21,10 +21,11 @@ with tempfile.TemporaryDirectory() as tmp:
         assert c.post(control+"start",json=dict(revision=1,stage_id="demo")).is_success
         def display(rev,mode,run_id="",status=200):
             r=c.post(admin,json=dict(revision=rev,mode=mode,run_id=run_id)); assert r.status_code==status,r.text
-        display(0,"timer")
+        assert c.get(public).json()["mode"]=="stage"
+        display(1,"timer")
         body=c.get(public).json();assert body["content"]["stage"]["title"]=="عنوان عمومی" and "PRIVATE" not in str(body)
         display(0,"agenda",status=409)
-        display(1,"agenda");assert "PRIVATE" not in c.get(public).text
+        display(2,"agenda");assert "PRIVATE" not in c.get(public).text
         def run(q):
             design=dict(start="شروع",roleTitle="نقش",roles=[],end="پایان",submit="ثبت",intro=False,questions=[q])
             r=c.post("/api/admin/studio/"+slug+"/open?mode=live&qid=q",json=design)
@@ -32,16 +33,16 @@ with tempfile.TemporaryDirectory() as tmp:
             return r.json()
         free=run(dict(id="q",title="متن",type="long"))
         assert c.post("/api/respond/"+free,json=dict(device=secrets.token_hex(16),answers={"q":"SECRET_RESPONSE"})).is_success
-        display(2,"results",free,422)
+        display(3,"results",free,422)
         rid=run(dict(id="q",title="رنگ",type="radio",options=["آبی","سبز"]))
         for value in ["آبی","آبی","سبز"]:
             assert c.post("/api/respond/"+rid,json=dict(device=secrets.token_hex(16),answers={"q":value})).is_success
-        display(2,"poll");body=c.get(public).json();assert body["content"]["question"]["title"]=="رنگ" and "results" not in body["content"]
-        display(3,"results",rid);body=c.get(public).json()
+        display(3,"poll");body=c.get(public).json();assert body["content"]["question"]["title"]=="رنگ" and "results" not in body["content"]
+        display(4,"results",rid);body=c.get(public).json()
         assert body["content"]["total"]==3 and body["content"]["results"]==[dict(label="آبی",count=2),dict(label="سبز",count=1)]
         assert "SECRET_RESPONSE" not in str(body) and "device" not in str(body)
-        display(4,"qr_register");assert c.get(public).json()["content"]["url"]=="http://testserver/e/quality-school"
-        display(5,"blank");assert c.get(public).json()["content"]=={}
+        display(5,"qr_register");assert c.get(public).json()["content"]["url"]=="http://testserver/e/quality-school"
+        display(6,"blank");assert c.get(public).json()["content"]=={}
         c.post("/api/logout",json={})
         assert c.get(admin).status_code==401
         assert c.get(public).json()["mode"]=="blank"

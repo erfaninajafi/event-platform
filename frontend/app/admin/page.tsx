@@ -6,6 +6,9 @@ import Studio from './studio/Studio'
 import ControlRoom from './ControlRoom'
 import PanelQuestions from './PanelQuestions'
 import WorkshopStudio from './WorkshopStudio'
+import EvaluationAdmin from './EvaluationAdmin'
+import ResourcesAdmin from './ResourcesAdmin'
+import AttendanceAdmin from './AttendanceAdmin'
 const states = ['جدید', 'در حال بررسی', 'تماس گرفته شده', 'در حال مذاکره', 'بسته‌شده']
 const delivery: any = { sent: 'ارسال موفق', pending: 'در صف', failed: 'ناموفق' }
 const titles: any = { slug: 'شناسه انگلیسی ثابت', title: 'نام همایش', organizer: 'برگزارکننده', partner: 'متن همکاری', slogan: 'شعار', description: 'توضیحات کوتاه', color: 'رنگ زمینه', logo: 'نشانی HTTPS لوگو', endpoint: 'نشانی API مقصد ExAcd' }
@@ -18,7 +21,7 @@ export default function Admin() {
     const [items, I] = useState<any[]>([]), [events, E] = useState<any[]>([]), [pass, P] = useState(''), [signed, A] = useState(false), [error, X] = useState(''), [tab, T] = useState(0), [filter, F] = useState<any>({}), [item, J] = useState<any>(), [event, H] = useState<any>(), [sort, U] = useState('created'), [asc, O] = useState(false), [visible, V] = useState(Object.keys(columns).slice(0, 10)), [page, G] = useState(0)
     const load = async () => { const ev = await api('admin/events'); E(ev); I(await api('admin/records')); A(true) }
     async function run(fn: () => Promise<any>) { try { X(''); N(''); await fn() } catch (x: any) { X(x.message); if (x.message === 'ورود لازم است') A(false) } }
-    useEffect(() => { if(new URLSearchParams(location.search).get('section')==='live') T(3); if(new URLSearchParams(location.search).get('section')==='control') T(4); if(new URLSearchParams(location.search).get('section')==='qa') T(5); if(new URLSearchParams(location.search).get('section')==='workshop') T(6); load().catch(() => { }); try { const p = JSON.parse(localStorage.settings); if(Array.isArray(p.visible)) V(p.visible.filter((v:string)=>v in columns)); if(p.filter&&typeof p.filter==='object') F(p.filter) } catch { } }, [])
+    useEffect(() => { if(new URLSearchParams(location.search).get('section')==='live') T(3); if(new URLSearchParams(location.search).get('section')==='control') T(4); if(new URLSearchParams(location.search).get('section')==='qa') T(5); if(new URLSearchParams(location.search).get('section')==='workshop') T(6); if(new URLSearchParams(location.search).get('section')==='evaluation') T(7); if(new URLSearchParams(location.search).get('section')==='resources') T(8); if(new URLSearchParams(location.search).get('section')==='attendance') T(9); load().catch(() => { }); try { const p = JSON.parse(localStorage.settings); if(Array.isArray(p.visible)) V(p.visible.filter((v:string)=>v in columns)); if(p.filter&&typeof p.filter==='object') F(p.filter) } catch { } }, [])
     useEffect(()=>{if(item&&drawer.current&&!drawer.current.open)drawer.current.showModal()},[item])
     if (!signed) return <div className="admin"><form className="panel" style={{ maxWidth: 420, marginTop: '12vh' }} onSubmit={e => { e.preventDefault(); if(authBusy)return; AB(true); run(async () => { await api('login', { password: pass }); P(''); await load() }).finally(()=>AB(false)) }}><h1>ورود مدیر همایش‌ها</h1><label>رمز مدیریت<input type="password" autoComplete="current-password" required value={pass} onChange={e => P(e.target.value)} /></label><button disabled={authBusy}>{authBusy?'در حال ورود…':'ورود'}</button><p role="alert">{error}</p></form></div>
     const records = items.map(x => ({ ...x, ...x.data })), counts = new Map()
@@ -29,12 +32,15 @@ export default function Admin() {
     const change = (k: string, v: any) => { F({ ...filter, [k]: v }); G(0) }
     const val = (k: string, v: string) => k === 'role' ? roles[v] : k === 'delivery' ? delivery[v] : k === 'created' ? date(v) : k === 'event' ? events.find(e => e.slug === v)?.title : v
     async function download(csv: boolean) { const b = await api('admin/export', { ids: rows.map(r => r.id), csv }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'requests.' + (csv ? 'csv' : 'xlsx'); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000) }
-    return <div className="admin"><div className="panel"><div className="row"><h1 className="admin-title">مدیریت همایش‌ها</h1>{['درخواست‌ها', 'همایش‌ها و اتصال API', 'طراحی فرم ثبت درخواست', 'تعامل زنده همایش', 'مدیریت اجرای نشست', 'پرسش و پاسخ پنل', 'کارگاه‌ها'].map((t, i) => <button key={t} aria-pressed={tab===i} className={tab === i ? '' : 'alt'} onClick={() => {T(i);X('');N('')}}>{t}</button>)}<button className="alt" onClick={() => run(load)}>به‌روزرسانی</button><button className="alt" onClick={() => run(async () => { await api('logout', {}); location.reload() })}>خروج</button></div><p role="alert">{error}</p><p role="status">{notice}</p></div>
+    return <div className="admin"><div className="panel"><div className="row"><h1 className="admin-title">مدیریت همایش‌ها</h1>{['درخواست‌ها', 'همایش‌ها و اتصال API', 'طراحی فرم ثبت درخواست', 'تعامل زنده همایش', 'مدیریت اجرای نشست', 'پرسش و پاسخ پنل', 'کارگاه‌ها', 'ارزیابی نشست', 'مستندات و منابع', 'پذیرش و حضور'].map((t, i) => <button key={t} aria-pressed={tab===i} className={tab === i ? '' : 'alt'} onClick={() => {T(i);X('');N('')}}>{t}</button>)}<button className="alt" onClick={() => run(load)}>به‌روزرسانی</button><button className="alt" onClick={() => run(async () => { await api('logout', {}); location.reload() })}>خروج</button></div><p role="alert">{error}</p><p role="status">{notice}</p></div>
         <div hidden={tab!==2}><Studio mode="form" events={events} active={tab===2}/></div>
         <div hidden={tab!==3}><Studio mode="live" events={events} active={tab===3}/></div>
         <div hidden={tab!==4}><ControlRoom events={events} active={tab===4}/></div>
         <div hidden={tab!==5}><PanelQuestions events={events} active={tab===5}/></div>
         <div hidden={tab!==6}><WorkshopStudio events={events} active={tab===6}/></div>
+        <div hidden={tab!==7}><EvaluationAdmin events={events} active={tab===7}/></div>
+        <div hidden={tab!==8}><ResourcesAdmin events={events} active={tab===8}/></div>
+        <div hidden={tab!==9}><AttendanceAdmin events={events} active={tab===9}/></div>
         {tab >= 2 ? null : tab === 1 ? <section className="panel"><div className="row">{events.map(e => <button key={e.slug} onClick={() => H({ ...e, existing: true })}>{e.title}</button>)}<button className="alt" onClick={() => H({ slug: '', title: '', active: false, color: '#043536' })}>همایش جدید</button></div>
             {event && <form onSubmit={a => { a.preventDefault(); run(async () => { await api('admin/events', event); await load(); H({ ...event, existing: true }); N('ذخیره شد') }) }}>
                 <h2>{event.title || 'ایجاد همایش'}</h2>

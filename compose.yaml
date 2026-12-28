@@ -23,6 +23,8 @@ services:
       PUBLIC_URL: ${PUBLIC_URL:?run start.sh}
       SESSION_SECRET: ${SESSION_SECRET:?run start.sh}
       EXACD_HOST: ${EXACD_HOST:-}
+    volumes:
+      - stage_media:/var/lib/event-platform/stage-media
     depends_on:
       db:
         condition: service_healthy
@@ -58,3 +60,4 @@ services:
         condition: service_healthy
 volumes:
   mysql_data:
+  stage_media:

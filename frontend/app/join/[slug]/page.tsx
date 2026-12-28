@@ -5,7 +5,7 @@ import {api} from '../../common'
 import {Path} from '../../questionnaire'
 import AudienceQuestions from '../../AudienceQuestions'
 
-type Audience={event:{title:string,organizer:string,partner:string,slogan:string,description:string,color:string,logo:string,active:boolean},registration_open:boolean,qa_open:boolean,workshop:{id:string,title:string,duration_minutes:number}|null,run:{id:string,config:any}|null}
+type Audience={event:{title:string,organizer:string,partner:string,slogan:string,description:string,color:string,logo:string,active:boolean},registration_open:boolean,qa_open:boolean,attendance_open:boolean,resources_available:boolean,evaluation:{id:string,title:string}|null,workshop:{id:string,title:string,duration_minutes:number}|null,run:{id:string,config:any}|null}
 
 export default function AudiencePage(){
  const {slug}=useParams<{slug:string}>()
@@ -36,6 +36,9 @@ export default function AudiencePage(){
     {data.registration_open&&!error?<a className="audience-register" href={registration}>ثبت درخواست <span aria-hidden="true">←</span></a>:<span className="audience-register-closed">پذیرش درخواست {error?'قابل بررسی نیست':'بسته است'}</span>}
    </nav>
    {data.workshop&&!error&&<section className="audience-workshop"><a href={'/workshop/'+encodeURIComponent(slug)}><span>{data.workshop.title}<small>تکمیل برگه کارگاهی</small></span><span aria-hidden="true">←</span></a></section>}
+   {data.evaluation&&!error&&<section className="audience-workshop"><a href={'/evaluation/'+encodeURIComponent(slug)}><span>{data.evaluation.title}<small>ثبت بازخورد پایان نشست</small></span><span aria-hidden="true">←</span></a></section>}
+   {data.resources_available&&!error&&<section className="audience-workshop"><a href={'/resources/'+encodeURIComponent(slug)}><span>مستندات و منابع نشست<small>دریافت منابع منتشرشده</small></span><span aria-hidden="true">←</span></a></section>}
+   {data.attendance_open&&!error&&<section className="audience-workshop"><a href={'/attendance/'+encodeURIComponent(slug)}><span>اعلام حضور در نشست<small>پذیرش اولیه و مراجعه به مسئول سالن</small></span><span aria-hidden="true">←</span></a></section>}
    <AudienceQuestions key={slug} slug={slug} enabled={data.qa_open} connected={!error}/>
    {data.run?<div className="audience-live">
      <Path key={data.run.id} event={data.event} run={data.run}/>

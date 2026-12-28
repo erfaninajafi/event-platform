@@ -3,13 +3,13 @@ import ThemedSelect from '../ThemedSelect'
 import {useEffect,useState} from 'react'
 import {api} from '../common'
 const modes=[
- ['welcome','خوشامدگویی'],['agenda','برنامه نشست'],['timer','عنوان بخش جاری و شمارش معکوس'],
+ ['welcome','خوشامدگویی'],['stage','بخش جاری'],['break','استراحت'],['agenda','برنامه نشست'],['timer','عنوان بخش جاری و شمارش معکوس'],
  ['poll','پرسش زنده و QR'],['results','نتایج تجمیعی نظرسنجی'],['workshop','کارگاه و میزان مشارکت'],
  ['qr_join','QR واحد مشارکت نشست'],['qr_live','QR مستقیم تعامل زنده'],['qr_register','QR ثبت درخواست'],['blank','صفحه سیاه'],
 ]
 type DisplayState={revision:number,mode:string,run_id:string}
 type Run={id:string,title:string,started:string}
-export default function PresentationControls({slug,active}:{slug:string,active:boolean}){
+export default function PresentationControls({slug,active,controlRevision}:{slug:string,active:boolean,controlRevision?:number}){
  const [state,S]=useState<DisplayState>(),[runs,R]=useState<Run[]>([]),[mode,M]=useState('welcome'),[runId,I]=useState(''),[busy,B]=useState(false),[error,E]=useState(''),[notice,N]=useState(''),[refresh,F]=useState(0)
  useEffect(()=>{
   if(!active)return
@@ -19,7 +19,7 @@ export default function PresentationControls({slug,active}:{slug:string,active:b
    if(alive){S(data.state);R(data.eligible_runs);M(data.state.mode==='panel_question'?'qr_join':data.state.mode);I(data.state.run_id||'')}
   }).catch(e=>{if(alive)E(e.message)}).finally(()=>{if(alive)B(false)})
   return()=>{alive=false}
- },[slug,active,refresh])
+ },[slug,active,refresh,controlRevision])
  async function publish(){
   if(!state||busy||mode==='results'&&!runId)return
   if(mode==='results'&&!confirm('نتایج تجمیعی این نوبت روی نمایشگر عمومی نشان داده شود؟'))return
@@ -29,7 +29,7 @@ export default function PresentationControls({slug,active}:{slug:string,active:b
  }
  return <section className="panel presentation-controls">
   <div className="row"><h2 style={{flex:1}}>کنترل نمایشگر سالن</h2><a href={'/presentation/'+slug} target="_blank" rel="noopener noreferrer">باز کردن نمایشگر سالن</a><button className="alt" disabled={busy} onClick={()=>F(n=>n+1)}>به‌روزرسانی وضعیت</button></div>
-  <p>نمایشگر مستقل است. تغییر حالت نمایش هیچ سؤال یا فرمی را باز یا بسته نمی‌کند.</p>
+  <p>با شروع هر بخش، اطلاعات بخش نمایش داده می‌شود. برای نمایش فایل، در بخش «منبع ارائه بخش جاری» دکمه «اشتراک منبع» را بزنید. انتخاب حالت دیگری یا آغاز بخش بعدی، اشتراک قبلی را متوقف می‌کند. برای توقف زمان‌سنج، دکمه شروع استراحت در اتاق کنترل را بزنید؛ انتخاب نمای استراحت به‌تنهایی تایمر را متوقف نمی‌کند.</p>
   <div className="presentation-audience-links">
    <a href={'/join/'+slug} target="_blank" rel="noopener noreferrer">باز کردن درگاه مخاطبان</a>
    <a href={'/api/presentation/'+slug+'/qr/join'} download={slug+'-audience-qr.png'}>دانلود QR واحد نشست</a>

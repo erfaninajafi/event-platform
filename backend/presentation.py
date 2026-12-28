@@ -8,8 +8,12 @@ from pydantic import BaseModel, Field
 from sqlalchemy import Table, Column, ForeignKey, JSON, select, update, insert
 from panel_questions import settings_state, approved_question, record_publication
 from workshops import active_workshop, summary as workshop_summary, totals as workshop_totals
+from stage_media import public_media
+from evaluation import active_evaluation, summary as evaluation_summary
+from resources import published_available
+from attendance import gate_status as attendance_gate_status
 
-Mode = Literal["welcome", "agenda", "timer", "poll", "results", "qr_live", "qr_register", "qr_join", "panel_question", "workshop", "blank"]
+Mode = Literal["welcome", "agenda", "timer", "poll", "results", "qr_live", "qr_register", "qr_join", "panel_question", "workshop", "blank", "stage", "break"]
 CHOICE_TYPES = {"radio", "check", "select", "score", "yes"}
 
 
@@ -40,8 +44,13 @@ def install(app, engine, meta, events, studio, runs, answers, auth, origin, anon
         Column("slug", ForeignKey("events.slug"), primary_key=True),
         Column("state", JSON, nullable=False))
     control = meta.tables["event_control"]
+    stage_assets = meta.tables["event_stage_media"]
     qa_settings = meta.tables["event_qa_settings"]
     qa_questions = meta.tables["event_qa_questions"]
+    attendance_gate = meta.tables["event_attendance_gate"]
+    resource_table = meta.tables["event_resources"]
+    evaluation_state = meta.tables["event_evaluation_state"]
+    evaluation_runs = meta.tables["event_evaluation_runs"]
     workshop_state = meta.tables["event_workshop_state"]
     workshop_runs = meta.tables["event_workshop_runs"]
     workshop_answers = meta.tables["event_workshop_answers"]
@@ -75,6 +84,9 @@ def install(app, engine, meta, events, studio, runs, answers, auth, origin, anon
             return dict(event=event_info, registration_open=event_info["active"],
                         qa_open=settings_state(c, qa_settings, slug)["open"],
                         workshop=workshop_summary(active_workshop(c, workshop_state, workshop_runs, slug)),
+                        evaluation=evaluation_summary(active_evaluation(c,evaluation_state,evaluation_runs,slug)),
+                        resources_available=published_available(c,resource_table,slug),
+                        attendance_open=attendance_gate_status(c,attendance_gate,slug)["open"],
                         run=dict(id=r.id, config=anonymous_config(r.config)) if r else None)
 
     @app.get("/api/admin/presentation/{slug}", dependencies=auth)
@@ -132,7 +144,10 @@ def install(app, engine, meta, events, studio, runs, answers, auth, origin, anon
                 event={key:info.get(key,"") for key in ("title","organizer","partner","slogan")},
                 content={})
             content = payload["content"]
-            if mode in ("timer","agenda"):
+            if mode=="break":
+                data=c.scalar(select(control.c.state).where(control.c.slug==slug)) or {}
+                content["break_started_at"]=data.get("break_started_at")
+            elif mode in ("timer","agenda","stage"):
                 data = c.scalar(select(control.c.state).where(control.c.slug==slug)) or {}
                 active = data.get("active_id")
                 def safe_stage(s):
@@ -143,6 +158,14 @@ def install(app, engine, meta, events, studio, runs, answers, auth, origin, anon
                     stage = next((s for s in data.get("stages",[]) if s["id"]==active),None)
                     content["stage"] = safe_stage(stage) if stage else None
                     content["started_at"] = data.get("started_at") if stage else None
+                    content["paused_seconds"] = data.get("paused_seconds",0)
+                    content["break_started_at"] = data.get("break_started_at")
+                    if mode=="stage":
+                        attached = public_media(c,stage_assets,slug,stage["id"]) if stage else None
+                        content["has_media"] = attached is not None
+                        content["media"] = attached if attached and attached["id"]==state.get("media_id") else None
+                        if stage:
+                            content["stage"].update(public_speaker=stage.get("public_speaker",""),public_summary=stage.get("public_summary",""))
             elif mode=="workshop":
                 run = active_workshop(c, workshop_state, workshop_runs, slug)
                 content["workshop"] = workshop_summary(run)
