@@ -1,11 +1,20 @@
 'use client'
+import Link from 'next/link'
 import {useParams} from 'next/navigation'
 import {useEffect,useState} from 'react'
 import {api} from '../../common'
 import {Path} from '../../questionnaire'
 import AudienceQuestions from '../../AudienceQuestions'
+import {AudienceIcon,audienceLinks} from '../../AudienceNavigation'
 
 type Audience={event:{title:string,organizer:string,partner:string,slogan:string,description:string,color:string,logo:string,active:boolean},registration_open:boolean,qa_open:boolean,attendance_open:boolean,resources_available:boolean,evaluation:{id:string,title:string}|null,workshop:{id:string,title:string,duration_minutes:number}|null,run:{id:string,config:any}|null}
+type Card={title:string,description:string,href:string,icon:Parameters<typeof AudienceIcon>[0]['kind'],available?:boolean}
+
+function PortalCard({card,connected}:{card:Card,connected:boolean}){
+ const hasStatus=card.available!==undefined
+ const body=<><span className="event-portal-icon"><AudienceIcon kind={card.icon}/></span><span className="event-portal-card-copy"><strong>{card.title}</strong><small>{card.description}</small>{hasStatus&&<span className={'event-portal-status'+(connected&&card.available?' is-open':'')}><i aria-hidden="true"/>{!connected?'وضعیت نامشخص':card.available?'فعال است':'فعلاً غیرفعال'}</span>}</span><span className="event-portal-arrow" aria-hidden="true">←</span></>
+ return card.href.startsWith('#')?<a className="event-portal-card" href={card.href}>{body}</a>:<Link className="event-portal-card" href={card.href} prefetch={false}>{body}</Link>
+}
 
 export default function AudiencePage(){
  const {slug}=useParams<{slug:string}>()
@@ -23,31 +32,35 @@ export default function AudiencePage(){
   return()=>{alive=false;clearTimeout(timer)}
  },[slug,retry])
  useEffect(()=>{D(undefined);E(false)},[slug])
- const registration='/e/'+encodeURIComponent(slug)+'?from=join'
- return <div className="audience-shell" dir="rtl">
-  <header className="audience-header">
-   <img src="/0.png" alt="" width={48} height={48}/>
-   <div><strong>{data?.event.title||'درگاه مشارکت نشست'}</strong><p>{data?.event.organizer}</p></div>
+ const links=audienceLinks(slug), connected=!!data&&!error
+ const main:Card[]=[
+  {title:'نمایش نشست',description:'بخش جاری، ارائه‌ها و نمایشگر سالن',href:links.presentation,icon:'screen'},
+  {title:'ثبت درخواست',description:'ثبت درخواست فردی، سازمانی یا همکاری',href:links.registration,icon:'form',available:!!data?.registration_open},
+  {title:'تعامل زنده',description:'پاسخ به پرسش‌ها و نظرسنجی‌های نشست',href:'#live-participation',icon:'live',available:!!data?.run},
+ ]
+ const activities:Card[]=[
+  {title:'اعلام حضور',description:'پذیرش و ثبت حضور در نشست',href:links.attendance,icon:'attendance',available:!!data?.attendance_open},
+  {title:'پرسش و پاسخ پنل',description:'ارسال سؤال برای مجری نشست',href:'#panel-participation',icon:'qa',available:!!data?.qa_open},
+  {title:'کارگاه‌ها',description:data?.workshop?.title||'تکمیل برگه کارگاهی',href:links.workshop,icon:'workshop',available:!!data?.workshop},
+  {title:'مستندات و منابع',description:'دریافت منابع منتشرشده',href:links.resources,icon:'resources',available:!!data?.resources_available},
+  {title:'ارزیابی نشست',description:data?.evaluation?.title||'ثبت بازخورد و ارزیابی',href:links.evaluation,icon:'evaluation',available:!!data?.evaluation},
+ ]
+ return <div className="audience-shell event-portal" dir="rtl">
+  <header className="event-portal-header">
+   <img src={data?.event.logo||'/0.png'} alt="" width={64} height={64}/>
+   <div><p>{data?.event.organizer||'درگاه مخاطبان'}</p><h1>{data?.event.title||'درگاه نشست'}</h1>{data?.event.slogan&&<small>{data.event.slogan}</small>}</div>
   </header>
   {error&&<div className="audience-offline" role="alert">ارتباط با سامانه برقرار نیست؛ در حال تلاش مجدد… <button type="button" onClick={()=>R(n=>n+1)}>تلاش مجدد</button></div>}
-  {!data?<main className="audience-wait"><h1>{error?'منتظر اتصال به سامانه باشید':'در حال دریافت اطلاعات نشست…'}</h1></main>:<>
-   <nav className="audience-actions" aria-label="فعالیت‌های نشست">
-    <div className="audience-live-state" role="status"><span className={'audience-dot'+(!error&&data.run?' audience-dot--active':'')}/>{error?'اتصال قطع شده':data.run?'پرسش زنده فعال است':'منتظر پرسش بعدی'}</div>
-    {data.registration_open&&!error?<a className="audience-register" href={registration}>ثبت درخواست <span aria-hidden="true">←</span></a>:<span className="audience-register-closed">پذیرش درخواست {error?'قابل بررسی نیست':'بسته است'}</span>}
-   </nav>
-   {data.workshop&&!error&&<section className="audience-workshop"><a href={'/workshop/'+encodeURIComponent(slug)}><span>{data.workshop.title}<small>تکمیل برگه کارگاهی</small></span><span aria-hidden="true">←</span></a></section>}
-   {data.evaluation&&!error&&<section className="audience-workshop"><a href={'/evaluation/'+encodeURIComponent(slug)}><span>{data.evaluation.title}<small>ثبت بازخورد پایان نشست</small></span><span aria-hidden="true">←</span></a></section>}
-   {data.resources_available&&!error&&<section className="audience-workshop"><a href={'/resources/'+encodeURIComponent(slug)}><span>مستندات و منابع نشست<small>دریافت منابع منتشرشده</small></span><span aria-hidden="true">←</span></a></section>}
-   {data.attendance_open&&!error&&<section className="audience-workshop"><a href={'/attendance/'+encodeURIComponent(slug)}><span>اعلام حضور در نشست<small>پذیرش اولیه و مراجعه به مسئول سالن</small></span><span aria-hidden="true">←</span></a></section>}
-   <AudienceQuestions key={slug} slug={slug} enabled={data.qa_open} connected={!error}/>
-   {data.run?<div className="audience-live">
-     <Path key={data.run.id} event={data.event} run={data.run}/>
-    </div>:<main className="audience-wait">
-     <div className="audience-wait-icon" aria-hidden="true"><span/><span/><span/></div>
-     <h1>منتظر آغاز پرسش بعدی باشید</h1>
-     <p>با فعال شدن پرسش توسط مجری، همین صفحه به‌صورت خودکار به‌روز می‌شود.</p>
-     <p className="audience-wait-hint">برای شرکت در فعالیت‌های نشست نیازی به اسکن دوباره QR نیست.</p>
-    </main>}
-  </>}
+  <div className="event-portal-content">
+   <section aria-labelledby="event-main-links"><h2 id="event-main-links">مسیرهای اصلی نشست</h2><div className="event-portal-grid event-portal-grid-primary">{main.map(card=><PortalCard key={card.icon} card={card} connected={connected}/>)}</div></section>
+   <section aria-labelledby="event-activity-links"><h2 id="event-activity-links">فعالیت‌های نشست</h2><div className="event-portal-grid">{activities.map(card=><PortalCard key={card.icon} card={card} connected={connected}/>)}</div></section>
+   <section id="panel-participation" className="event-portal-inline" aria-labelledby="event-panel-title"><h2 id="event-panel-title">پرسش و پاسخ پنل</h2>
+    {!data?.qa_open&&<p role="status">{connected?'پذیرش سؤال فعلاً بسته است.': 'منتظر دریافت وضعیت پرسش و پاسخ باشید.'}</p>}
+    <AudienceQuestions key={slug} slug={slug} enabled={!!data?.qa_open} connected={connected}/>
+   </section>
+   <section id="live-participation" className="event-portal-inline" aria-labelledby="event-live-title"><h2 id="event-live-title">تعامل زنده نشست</h2>
+    {data?.run?<div className="audience-live"><Path key={data.run.id} event={data.event} run={data.run}/></div>:<div className="event-portal-wait" role="status"><span className="audience-dot"/><div><strong>{connected?'منتظر آغاز پرسش بعدی باشید':'در حال دریافت وضعیت نشست…'}</strong><p>پرسش جدید به‌صورت خودکار در همین قسمت نمایش داده می‌شود.</p></div></div>}
+   </section>
+  </div>
  </div>
 }

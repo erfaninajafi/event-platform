@@ -15,7 +15,7 @@ export default function AttendancePage(){
   try{await api('attendance/'+encodeURIComponent(slug)+'/checkin',{...person,consent});D(true);P(emptyPerson());K(false)}
   catch(e:any){E(e.message)}finally{B(false);sending.current=false}
  }
- return <main className="audience-shell attendance-shell" dir="rtl"><a className="workshop-back" href={'/join/'+encodeURIComponent(slug)}>بازگشت به درگاه مشارکت</a>
+ return <main className="audience-shell attendance-shell" dir="rtl">
   {done?<section className="attendance-card"><div className="success-mark" aria-hidden="true">✓</div><h1>اعلام حضور دریافت شد</h1><p>برای تأیید نهایی حضور، به مسئول پذیرش مراجعه کنید. این پیام به معنای تأیید حضور یا ثبت درخواست همکاری نیست.</p><a href={'/join/'+encodeURIComponent(slug)}>بازگشت به نشست</a></section>:
   <section className="attendance-card"><h1>اعلام حضور در نشست</h1>{!connected?<p role="status">{open===undefined?'در حال بررسی وضعیت پذیرش…':'اتصال قطع شده؛ در حال تلاش مجدد.'}</p>:!open?<p>اعلام حضور آنلاین در حال حاضر بسته است. برای پذیرش به مسئول سالن مراجعه کنید.</p>:null}
   {open&&<form onSubmit={e=>{e.preventDefault();send()}}><p>اطلاعات اولیه شما صرفاً برای مدیریت حضور در این نشست ثبت می‌شود.</p><AttendanceFields value={person} change={p=>{P(v=>({...v,...p}));E('')}} disabled={busy||!connected}/>

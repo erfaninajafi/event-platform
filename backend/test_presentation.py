@@ -41,7 +41,7 @@ with tempfile.TemporaryDirectory() as tmp:
         display(4,"results",rid);body=c.get(public).json()
         assert body["content"]["total"]==3 and body["content"]["results"]==[dict(label="آبی",count=2),dict(label="سبز",count=1)]
         assert "SECRET_RESPONSE" not in str(body) and "device" not in str(body)
-        display(5,"qr_register");assert c.get(public).json()["content"]["url"]=="http://testserver/e/quality-school"
+        display(5,"qr_register");assert c.get(public).json()["content"]["url"]=="http://testserver/join/quality-school"
         display(6,"blank");assert c.get(public).json()["content"]=={}
         c.post("/api/logout",json={})
         assert c.get(admin).status_code==401

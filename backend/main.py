@@ -80,7 +80,7 @@ def edit(e:Event):
 def qr(slug:str,live:bool=False):
     event(slug)
     out=io.BytesIO()
-    qrcode.make(origin+('/live/' if live else '/e/')+slug).save(out,format='PNG')
+    qrcode.make(origin+'/join/'+slug).save(out,format='PNG')
     return Response(out.getvalue(),media_type='image/png')
 class Registration(BaseModel):
     id:str=Field(pattern='^[a-f0-9]{32}$')

@@ -70,7 +70,7 @@ export default function WorkshopPage(){
  },[slug])
  const run=data?.run||last
  return <div className="public workshop-public">
-  <header className="workshop-header"><a href={'/join/'+encodeURIComponent(slug)}>→ بازگشت به نشست</a><strong>{run?.title||'کارگاه نشست'}</strong></header>
+  <header className="workshop-header"><strong>{run?.title||'کارگاه نشست'}</strong></header>
   {error&&<div className="audience-offline" role="alert">ارتباط قطع شده؛ در حال تلاش مجدد…</div>}
   {run?<WorkshopForm key={run.id} slug={slug} run={run} enabled={data?.run?.id===run.id} connected={!error}/>:<main className="workshop-form"><h1>{data?'کارگاه در حال حاضر فعال نیست':error?'منتظر اتصال باشید':'در حال دریافت کارگاه…'}</h1><p>با آغاز کارگاه، برگه‌های کارگاهی در همین صفحه در دسترس خواهند بود.</p></main>}
  </div>

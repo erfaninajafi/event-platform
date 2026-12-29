@@ -25,8 +25,14 @@ with tempfile.TemporaryDirectory() as tmp:
         assert c.get(projector+"/qr/join").content.startswith(b"\x89PNG")
         assert c.get(projector+"/qr/live").content.startswith(b"\x89PNG")
         assert c.get(projector+"/qr/register").content.startswith(b"\x89PNG")
+        canonical=c.get(projector+"/qr/join").content
+        assert c.get(projector+"/qr/live").content==canonical
+        assert c.get(projector+"/qr/register").content==canonical
+        assert c.get("/api/presentation/unknown/qr/join").status_code==404
         assert c.post(admin,json=dict(revision=0,mode="qr_join")).status_code==401
         assert c.post("/api/login",json={"password":"test"}).is_success
+        assert c.get("/api/admin/qr/"+slug).content==canonical
+        assert c.get("/api/admin/qr/"+slug+"?live=true").content==canonical
         assert c.post(admin,json=dict(revision=0,mode="qr_join")).is_success
         display=c.get(projector).json()
         assert display["mode"]=="qr_join" and display["content"]["url"]=="http://testserver/join/"+slug
@@ -56,7 +62,10 @@ with tempfile.TemporaryDirectory() as tmp:
         assert c.get(audience).json()["run"] is None
         assert c.get("/api/path/"+slug+"/live").json() is None
         assert c.post(admin,json=dict(revision=2,mode="qr_register")).is_success
-        assert c.get(projector).json()["content"]["url"]=="http://testserver/e/"+slug
+        assert c.get(projector).json()["content"]["url"]=="http://testserver/join/"+slug
+        assert c.get(projector).json()["content"]["qr"]==projector+"/qr/join"
+        assert c.post(admin,json=dict(revision=3,mode="qr_live")).is_success
+        assert c.get(projector).json()["content"]==dict(url="http://testserver/join/"+slug,qr=projector+"/qr/join")
         assert c.post("/api/logout",json={}).is_success
         assert c.get(audience).status_code==200
 print("AUDIENCE PASS: shared QR, active live round, independent registration, legacy links, no private data")

@@ -1,1 +1,1 @@
-import {redirect} from 'next/navigation'; export default function Page(){redirect('/e/quality-school')}
+import {redirect} from 'next/navigation'; export default function Page(){redirect('/join/quality-school')}

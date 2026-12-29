@@ -5,7 +5,7 @@ import {api} from '../common'
 const modes=[
  ['welcome','خوشامدگویی'],['stage','بخش جاری'],['break','استراحت'],['agenda','برنامه نشست'],['timer','عنوان بخش جاری و شمارش معکوس'],
  ['poll','پرسش زنده و QR'],['results','نتایج تجمیعی نظرسنجی'],['workshop','کارگاه و میزان مشارکت'],
- ['qr_join','QR واحد مشارکت نشست'],['qr_live','QR مستقیم تعامل زنده'],['qr_register','QR ثبت درخواست'],['blank','صفحه سیاه'],
+ ['qr_join','QR واحد درگاه نشست'],['blank','صفحه سیاه'],
 ]
 type DisplayState={revision:number,mode:string,run_id:string}
 type Run={id:string,title:string,started:string}
@@ -16,7 +16,7 @@ export default function PresentationControls({slug,active,controlRevision}:{slug
   let alive=true
   B(true);E('');N('')
   api('admin/presentation/'+slug).then(data=>{
-   if(alive){S(data.state);R(data.eligible_runs);M(data.state.mode==='panel_question'?'qr_join':data.state.mode);I(data.state.run_id||'')}
+   if(alive){S(data.state);R(data.eligible_runs);M(['panel_question','qr_live','qr_register'].includes(data.state.mode)?'qr_join':data.state.mode);I(data.state.run_id||'')}
   }).catch(e=>{if(alive)E(e.message)}).finally(()=>{if(alive)B(false)})
   return()=>{alive=false}
  },[slug,active,refresh,controlRevision])
@@ -35,7 +35,7 @@ export default function PresentationControls({slug,active,controlRevision}:{slug
    <a href={'/api/presentation/'+slug+'/qr/join'} download={slug+'-audience-qr.png'}>دانلود QR واحد نشست</a>
   </div>
   <p>برای نمایش QR واحد، حالت مربوط را انتخاب کنید و دکمه «انتشار روی نمایشگر» را بزنید. انتشار سؤال پنل از بخش «پرسش و پاسخ پنل» انجام می‌شود.</p>
-  {state&&<><p>حالت منتشرشده: <b>{state.mode==='panel_question'?'سؤال منتخب پنل تخصصی':modes.find(([key])=>key===state.mode)?.[1]||state.mode}</b></p>
+  {state&&<><p>حالت منتشرشده: <b>{state.mode==='panel_question'?'سؤال منتخب پنل تخصصی':['qr_live','qr_register'].includes(state.mode)?'QR واحد درگاه نشست':modes.find(([key])=>key===state.mode)?.[1]||state.mode}</b></p>
   <div className="presentation-control-grid" role="group" aria-label="انتخاب حالت نمایشگر">
    {modes.map(([key,label])=><button type="button" className={mode===key?'':'alt'} key={key} aria-pressed={mode===key} disabled={busy} onClick={()=>M(key)}>{label}</button>)}
   </div>

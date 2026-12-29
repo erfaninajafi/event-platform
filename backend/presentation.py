@@ -129,9 +129,9 @@ def install(app, engine, meta, events, studio, runs, answers, auth, origin, anon
     def qr(slug: str, kind: Literal["live","register","join"]):
         with engine.connect() as c:
             get_event(c, slug)
-        path = {"live": "/live/", "register": "/e/", "join": "/join/"}[kind]
+        # Keep legacy QR endpoints working, but every newly generated code opens the portal.
         out = io.BytesIO()
-        qrcode.make(origin + path + slug).save(out, format="PNG")
+        qrcode.make(origin + "/join/" + slug).save(out, format="PNG")
         return Response(out.getvalue(), media_type="image/png")
 
     @app.get("/api/presentation/{slug}")
@@ -199,7 +199,7 @@ def install(app, engine, meta, events, studio, runs, answers, auth, origin, anon
                             for v in selected:counts[v]+=1
                     content.update(question=public,total=total,results=[dict(label=k,count=v) for k,v in counts.items()])
             elif mode in ("qr_live","qr_register","qr_join"):
-                kind={"qr_live":"live","qr_register":"register","qr_join":"join"}[mode]
-                content["url"]=origin+{"live":"/live/","register":"/e/","join":"/join/"}[kind]+slug
-                content["qr"]="/api/presentation/"+slug+"/qr/"+kind
+                # Existing saved display modes are accepted without a database migration.
+                content["url"]=origin+"/join/"+slug
+                content["qr"]="/api/presentation/"+slug+"/qr/join"
             return payload
