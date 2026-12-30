@@ -33,14 +33,17 @@ with TestClient(app,headers={'X-Event':'1'}) as c:
     assert c.post('/api/admin/events',json={**ev,'registration_fee_toman':500000,'endpoint':'https://example.org/api'}).is_success
     assert c.get('/api/event/quality-school').json()['registration_fee_toman']==500000
     payment=request(kind=REGISTRATION_KIND,payment_amount_toman='1',payment_status='paid')
-    result=register(payment)
+    assert register(payment).status_code==422  # Gateway is intentionally disabled even with a fee.
+    with patch('main.ONLINE_REGISTRATION_ENABLED',True):
+        result=register(payment)
     assert result.is_success,result.text
     receipt=result.json()
     assert receipt==dict(code=receipt['code'],amount_toman=500000,payment_status=PAYMENT_PENDING)
     assert c.post('/api/admin/events',json={**ev,'registration_fee_toman':600000,'endpoint':'https://example.org/api'}).is_success
     assert register(payment).json()==receipt
     second=request(kind=REGISTRATION_KIND)
-    assert register(second).json()['amount_toman']==600000
+    with patch('main.ONLINE_REGISTRATION_ENABLED',True):
+        assert register(second).json()['amount_toman']==600000
     assert register({**request(kind=REGISTRATION_KIND),'role':'teacher'}).status_code==422
     rows=c.get('/api/admin/records').json()
     assert len(rows)==4

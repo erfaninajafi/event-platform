@@ -90,6 +90,13 @@ class Registration(BaseModel):
     data:dict[str,str]
     consent:bool
 REGISTRATION_KIND='درخواست ثبت‌نام'
+RESERVATION_KIND='درخواست رزرو ثبت‌نام مدرسه عالی کیفیت'
+ORG_DEPLOYMENT_KIND='درخواست استقرار نظام استاد–شاگردی در سازمان'
+ORG_TRAINING_KIND='درخواست آموزش کارکنان با رویکرد نظام استاد–شاگردی'
+# Keep phase-one payment data and receipt handling, but prohibit new
+# payment requests until the ExAcd gateway integration is verified.
+ONLINE_REGISTRATION_ENABLED=False
+SPECIAL_REQUEST_ROLES={RESERVATION_KIND:'individual',ORG_DEPLOYMENT_KIND:'organization',ORG_TRAINING_KIND:'organization'}
 PAYMENT_PENDING='awaiting_gateway'
 DIGITS=str.maketrans('۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩','01234567890123456789')
 
@@ -117,7 +124,10 @@ def register(payload:str=Form(),cv:UploadFile|None=File(None)):
         data['national_id']=data.get('national_id','').translate(DIGITS)
         if not valid_national_id(data['national_id']):raise HTTPException(422,'کد ملی معتبر ۱۰ رقمی وارد کنید')
         if not data.get('company'):raise HTTPException(422,'نام سازمان یا مؤسسه الزامی است')
-    paid_request=data.get('kind')==REGISTRATION_KIND
+    kind=data.get('kind')
+    if kind in SPECIAL_REQUEST_ROLES and SPECIAL_REQUEST_ROLES[kind]!=d.role:raise HTTPException(422,'نوع درخواست با نقش انتخاب‌شده مطابقت ندارد')
+    if kind==ORG_TRAINING_KIND and not data.get('message'):raise HTTPException(422,'لطفاً تعداد فراگیران مدنظر را در شرح درخواست وارد کنید')
+    paid_request=kind==REGISTRATION_KIND
     if paid_request and d.role!='individual':raise HTTPException(422,'این نوع ثبت‌نام مخصوص فراگیر حقیقی است')
     need=['name','kind']+{'individual':['national_id','company'],'teacher':['expertise'],'organization':['company','position','area'],'institute':['company','position','area','cooperation']}[d.role]
     if any(not data.get(k) for k in need) or not re.fullmatch('09[0-9]{9}',data['mobile']) or any(len(v)>1600 for v in data.values()) or (data.get('email') and not re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+',data['email'])):raise HTTPException(422,'فیلدهای الزامی، ایمیل و شماره همراه را بررسی کنید')
@@ -130,6 +140,7 @@ def register(payload:str=Form(),cv:UploadFile|None=File(None)):
                 raise HTTPException(409,'شناسه درخواست با اطلاعات ثبت‌شده مطابقت ندارد')
             return registration_result(existing.code,existing.data)
         if paid_request:
+            if not ONLINE_REGISTRATION_ENABLED:raise HTTPException(422,'ثبت‌نام پرداختی در حال حاضر فعال نیست')
             amount=info.get('registration_fee_toman')
             if not isinstance(amount,int) or isinstance(amount,bool) or amount<1:raise HTTPException(422,'مبلغ ثبت‌نام هنوز تعیین نشده است')
             data.update(payment_amount_toman=str(amount),payment_status=PAYMENT_PENDING)

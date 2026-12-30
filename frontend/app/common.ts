@@ -30,6 +30,14 @@ export async function api(url: string, d?: any) {
 }
 
 export const REGISTRATION_KIND = 'درخواست ثبت‌نام'
+export const RESERVATION_KIND = 'درخواست رزرو ثبت‌نام مدرسه عالی کیفیت'
+export const ORG_DEPLOYMENT_KIND = 'درخواست استقرار نظام استاد–شاگردی در سازمان'
+export const ORG_TRAINING_KIND = 'درخواست آموزش کارکنان با رویکرد نظام استاد–شاگردی'
+export function requestKinds(role: string) {
+    const specific = role === 'individual' ? [RESERVATION_KIND] :
+        role === 'organization' ? [ORG_DEPLOYMENT_KIND, ORG_TRAINING_KIND] : []
+    return [...specific, 'ثبت درخواست', 'طرح سؤال', 'درخواست همکاری', 'مشاوره', 'سایر']
+}
 export function normalizeDigits(value: string) {
     return value.replace(/[۰-۹]/g, x => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(x))).replace(/[٠-٩]/g, x => String('٠١٢٣٤٥٦٧٨٩'.indexOf(x)))
 }
