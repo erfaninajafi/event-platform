@@ -11,7 +11,7 @@ with TestClient(app,headers={'X-Event':'1'}) as c:
     assert c.post('/api/login',json={'password':'test'}).status_code==200
     assert c.get('/api/admin/qr/quality-school').content.startswith(b'\x89PNG')
     for role in ['individual','teacher','organization','institute']:
-        d=dict(id=secrets.token_hex(16),event='quality-school',role=role,consent=True,data=dict(name='تست',mobile='۰۹۱۲۳۴۵۶۷۸۹',kind='سؤال',company='شرکت',position='مدیر',area='صنعت',cooperation='آموزش',expertise='کیفیت'))
+        d=dict(id=secrets.token_hex(16),event='quality-school',role=role,consent=True,data=dict(name='تست',national_id='0012345679',mobile='۰۹۱۲۳۴۵۶۷۸۹',kind='سؤال',company='شرکت',position='مدیر',area='صنعت',cooperation='آموزش',expertise='کیفیت'))
         payload={'payload':json.dumps(d)}
         r=c.post('/api/register',data=payload,files={'cv':('a.pdf',b'%PDF-test')} if role=='teacher' else None)
         assert r.status_code==200,r.text

@@ -10,7 +10,10 @@ def send_one():
     try:
         u=urlsplit(row.endpoint)
         if not u.hostname or u.hostname!=env.get('EXACD_HOST') or u.scheme!='https' or u.port not in (443,None):raise ValueError()
-        result=httpx.post(row.endpoint,json={k:getattr(row,k) for k in ['id','code','created','event','role','data']},headers=headers,timeout=12,follow_redirects=False)
+        payload={k:getattr(row,k) for k in ['id','code','created','event','role','data']}
+        # Phase 1: the existing ExAcd intake is not yet validated for national IDs.
+        payload['data']={k:v for k,v in row.data.items() if k!='national_id'}
+        result=httpx.post(row.endpoint,json=payload,headers=headers,timeout=12,follow_redirects=False)
         status=str(result.status_code)
         ok=result.is_success
     except (httpx.HTTPError,ValueError) as err:status=type(err).__name__

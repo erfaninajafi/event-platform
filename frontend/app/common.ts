@@ -7,6 +7,7 @@ export const roles: Record<string, string> = {
 export const labels: Record<string, string> = {
     name: 'نام و نام خانوادگی',
     mobile: 'شماره همراه',
+    national_id: 'کد ملی',
     email: 'ایمیل',
     job: 'شغل',
     position: 'سمت',
@@ -26,4 +27,15 @@ export async function api(url: string, d?: any) {
     const response = await fetch('/api/' + url, { method: d ? 'POST' : 'GET', headers: d ? { 'X-Event': '1', ...(d instanceof FormData ? {} : { 'Content-Type': 'application/json' }) } : {}, body: d instanceof FormData ? d : JSON.stringify(d), cache: 'no-store' })
     if (!response.ok) { const err = await response.json().catch(() => ({})); throw Error(typeof err.detail === 'string' ? err.detail : Array.isArray(err.detail) ? 'مقادیر فرم را بررسی کنید.' : 'درخواست انجام نشد. دوباره تلاش کنید.') }
     return url === 'admin/export' ? response.blob() : response.json()
+}
+
+export const REGISTRATION_KIND = 'درخواست ثبت‌نام'
+export function normalizeDigits(value: string) {
+    return value.replace(/[۰-۹]/g, x => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(x))).replace(/[٠-٩]/g, x => String('٠١٢٣٤٥٦٧٨٩'.indexOf(x)))
+}
+export function validNationalId(value: string) {
+    const id = normalizeDigits(value.trim())
+    if (!/^[0-9]{10}$/.test(id) || /^([0-9])\1{9}$/.test(id)) return false
+    const remainder = [...id.slice(0, 9)].reduce((sum, digit, i) => sum + Number(digit) * (10 - i), 0) % 11
+    return Number(id[9]) === (remainder < 2 ? remainder : 11 - remainder)
 }

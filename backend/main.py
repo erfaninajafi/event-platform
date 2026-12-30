@@ -26,6 +26,7 @@ class Event(BaseModel):
     logo:str=Field(default='',pattern=r'^(https://[^ ]+)?$')
     active:bool=True
     endpoint:str=''
+    registration_fee_toman:int|None=Field(default=None,ge=1,le=1_000_000_000,strict=True)
 def save(c,e):
     if e.endpoint:
         u=urlsplit(e.endpoint)
@@ -88,7 +89,21 @@ class Registration(BaseModel):
     role:str
     data:dict[str,str]
     consent:bool
-fields={'individual':'job company position source','organization':'company area position source','teacher':'expertise','institute':'company area position cooperation'}
+REGISTRATION_KIND='درخواست ثبت‌نام'
+PAYMENT_PENDING='awaiting_gateway'
+DIGITS=str.maketrans('۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩','01234567890123456789')
+
+def valid_national_id(value:str)->bool:
+    if not re.fullmatch(r'[0-9]{10}',value) or len(set(value))==1:return False
+    remainder=sum(int(value[i])*(10-i) for i in range(9))%11
+    return int(value[9])==(remainder if remainder<2 else 11-remainder)
+
+def registration_result(code,data):
+    if data.get('payment_status')==PAYMENT_PENDING:
+        return dict(code=code,amount_toman=int(data['payment_amount_toman']),payment_status=PAYMENT_PENDING)
+    return code
+
+fields={'individual':'national_id job company position source','organization':'company area position source','teacher':'expertise','institute':'company area position cooperation'}
 @app.post('/api/register')
 def register(payload:str=Form(),cv:UploadFile|None=File(None)):
     try:d=Registration.model_validate_json(payload)
@@ -97,17 +112,30 @@ def register(payload:str=Form(),cv:UploadFile|None=File(None)):
     if not info['active'] or not d.consent or d.role not in fields:raise HTTPException(422,'امکان ثبت وجود ندارد')
     allowed=set(fields[d.role].split()+['name','mobile','email','kind','message'])
     data={k:v.strip() for k,v in d.data.items() if k in allowed}
-    data['mobile']=data.get('mobile','').translate(str.maketrans('۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩','01234567890123456789'))
-    need=['name','kind']+{'individual':[],'teacher':['expertise'],'organization':['company','position','area'],'institute':['company','position','area','cooperation']}[d.role]
+    data['mobile']=data.get('mobile','').translate(DIGITS)
+    if d.role=='individual':
+        data['national_id']=data.get('national_id','').translate(DIGITS)
+        if not valid_national_id(data['national_id']):raise HTTPException(422,'کد ملی معتبر ۱۰ رقمی وارد کنید')
+        if not data.get('company'):raise HTTPException(422,'نام سازمان یا مؤسسه الزامی است')
+    paid_request=data.get('kind')==REGISTRATION_KIND
+    if paid_request and d.role!='individual':raise HTTPException(422,'این نوع ثبت‌نام مخصوص فراگیر حقیقی است')
+    need=['name','kind']+{'individual':['national_id','company'],'teacher':['expertise'],'organization':['company','position','area'],'institute':['company','position','area','cooperation']}[d.role]
     if any(not data.get(k) for k in need) or not re.fullmatch('09[0-9]{9}',data['mobile']) or any(len(v)>1600 for v in data.values()) or (data.get('email') and not re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+',data['email'])):raise HTTPException(422,'فیلدهای الزامی، ایمیل و شماره همراه را بررسی کنید')
     blob=cv.file.read(2097153) if cv else None
     if cv and (d.role!='teacher' or not blob.startswith(b'%PDF-') or len(blob)>2097152):raise HTTPException(422,'رزومه PDF معتبر نیست')
     with engine.begin() as c:
-        existing=c.scalar(select(records.c.code).where(records.c.id==d.id))
-        if existing:return existing
+        existing=c.execute(select(records.c.code,records.c.event,records.c.role,records.c.data).where(records.c.id==d.id)).first()
+        if existing:
+            if existing.event!=d.event or existing.role!=d.role or existing.data.get('kind')!=data.get('kind'):
+                raise HTTPException(409,'شناسه درخواست با اطلاعات ثبت‌شده مطابقت ندارد')
+            return registration_result(existing.code,existing.data)
+        if paid_request:
+            amount=info.get('registration_fee_toman')
+            if not isinstance(amount,int) or isinstance(amount,bool) or amount<1:raise HTTPException(422,'مبلغ ثبت‌نام هنوز تعیین نشده است')
+            data.update(payment_amount_toman=str(amount),payment_status=PAYMENT_PENDING)
         code='QS-'+secrets.token_hex(5).upper()
-        c.execute(insert(records).values(id=d.id,code=code,event=d.event,role=d.role,data=dict(**data,consent=True),created=dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds'),state='جدید',note='',delivery='pending',tries=0,due=0,logs=[],cv=blob))
-        return code
+        c.execute(insert(records).values(id=d.id,code=code,event=d.event,role=d.role,data=dict(**data,consent=True),created=dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds'),state='جدید',note='',delivery='payment_pending' if paid_request else 'pending',tries=0,due=0,logs=[],cv=blob))
+        return registration_result(code,data)
 cols=[v for v in records.c if v.name!='cv']
 @app.get('/api/admin/records',dependencies=auth)
 def all_records():
@@ -127,8 +155,8 @@ def modify(uid:str,d:dict):
     return True
 @app.post('/api/admin/export',dependencies=auth)
 def export(d:dict):
-    keys=['code','event','role','created','state','delivery','note','name','mobile','email','company','area','position','job','source','expertise','cooperation','kind','message','consent']
-    rows=[['کد','همایش','مخاطب','زمان UTC','وضعیت','ارسال','یادداشت','نام','موبایل','ایمیل','سازمان','فعالیت','سمت','شغل','آشنایی','تخصص','همکاری','ارتباط','شرح','رضایت']]
+    keys=['code','event','role','created','state','delivery','note','name','mobile','email','company','area','position','job','source','expertise','cooperation','kind','message','consent','national_id','payment_amount_toman','payment_status']
+    rows=[['کد','همایش','مخاطب','زمان UTC','وضعیت','ارسال','یادداشت','نام','موبایل','ایمیل','سازمان','فعالیت','سمت','شغل','آشنایی','تخصص','همکاری','ارتباط','شرح','رضایت','کد ملی','مبلغ ثبت‌نام (تومان)','وضعیت پرداخت']]
     with engine.connect() as c:
         for record in c.execute(select(*cols).where(records.c.id.in_(d['ids']))):
             obj={**record._mapping,**record.data}
