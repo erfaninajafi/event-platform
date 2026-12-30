@@ -32,7 +32,7 @@ export async function api(url: string, d?: any) {
 export const REGISTRATION_KIND = 'درخواست ثبت‌نام'
 export const RESERVATION_KIND = 'درخواست رزرو ثبت‌نام مدرسه عالی کیفیت'
 export const ORG_DEPLOYMENT_KIND = 'درخواست استقرار نظام استاد–شاگردی در سازمان'
-export const ORG_TRAINING_KIND = 'درخواست آموزش کارکنان با رویکرد نظام استاد–شاگردی'
+export const ORG_TRAINING_KIND = 'ثبت‌نام کارکنان در مدرسه عالی کیفیت'
 export function requestKinds(role: string) {
     const specific = role === 'individual' ? [RESERVATION_KIND] :
         role === 'organization' ? [ORG_DEPLOYMENT_KIND, ORG_TRAINING_KIND] : []
